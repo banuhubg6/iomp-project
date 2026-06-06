@@ -1,0 +1,98 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId}
+    // Fields:
+    //   - uid: string (required)
+    //   - email: string (required)
+    //   - balance: number (required)
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: users/{userId}/trades
+    // Document ID: {tradeId}
+    // Fields:
+    //   - userId: string (required)
+    //   - symbol: string (required)
+    //   - type: string (required, 'buy' or 'sell')
+    //   - amount: number (required)
+    //   - price: number (required)
+    //   - total: number (required)
+    //   - timestamp: timestamp (required)
+    //
+    // Collection: users/{userId}/holdings
+    // Document ID: {symbol}
+    // Fields:
+    //   - userId: string (required)
+    //   - symbol: string (required)
+    //   - amount: number (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isValidUser(data) {
+      return data.uid is string && data.uid == request.auth.uid &&
+             (!('email' in data) || (data.email is string && data.email.size() < 150)) &&
+             (!('fullName' in data) || (data.fullName is string && data.fullName.size() < 150)) &&
+             (!('dateOfBirth' in data) || (data.dateOfBirth is string && data.dateOfBirth.size() <= 20)) &&
+             data.balance is number &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidTrade(data) {
+      return data.keys().hasAll(['userId', 'symbol', 'type', 'amount', 'price', 'total', 'timestamp']) &&
+             data.userId == request.auth.uid &&
+             data.symbol is string && data.symbol.size() < 50 &&
+             data.type in ['buy', 'sell'] &&
+             data.amount is number && data.amount >= 0 &&
+             data.price is number && data.price >= 0 &&
+             data.total is number && data.total >= 0 &&
+             data.timestamp is timestamp &&
+             (!('stopLoss' in data) || data.stopLoss is number) &&
+             (!('takeProfit' in data) || data.takeProfit is number) &&
+             (!('realizedPnL' in data) || data.realizedPnL is number);
+    }
+
+    function isValidHolding(data) {
+      return (!('userId' in data) || data.userId == request.auth.uid) &&
+             (!('symbol' in data) || data.symbol is string) &&
+             data.amount is number &&
+             data.averagePrice is number;
+    }
+
+    // ===============================================================
+    // Match Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if isOwner(userId) && isValidUser(request.resource.data) && 
+                      request.resource.data.createdAt == resource.data.createdAt;
+
+      match /trades/{tradeId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidTrade(request.resource.data);
+      }
+
+      match /holdings/{symbol} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidHolding(request.resource.data);
+      }
+    }
+  }
+}

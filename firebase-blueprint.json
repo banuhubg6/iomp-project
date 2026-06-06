@@ -1,0 +1,62 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile and balance information",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "fullName": { "type": "string" },
+        "dateOfBirth": { "type": "string", "format": "date", "description": "User's date of birth (YYYY-MM-DD)" },
+        "balance": { "type": "number", "description": "Demo balance in USD" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "fullName", "balance"]
+    },
+    "Trade": {
+      "title": "Trade",
+      "description": "Record of a cryptocurrency trade",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "symbol": { "type": "string" },
+        "type": { "type": "string", "enum": ["buy", "sell"] },
+        "amount": { "type": "number" },
+        "price": { "type": "number" },
+        "total": { "type": "number" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "stopLoss": { "type": "number", "description": "Optional stop loss price" },
+        "takeProfit": { "type": "number", "description": "Optional take profit price" },
+        "realizedPnL": { "type": "number", "description": "Profit or loss realized on this trade" }
+      },
+      "required": ["userId", "symbol", "type", "amount", "price", "total", "timestamp"]
+    },
+    "Holding": {
+      "title": "Holding",
+      "description": "Current asset holding in portfolio",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "symbol": { "type": "string" },
+        "amount": { "type": "number" },
+        "averagePrice": { "type": "number", "description": "Average entry price" }
+      },
+      "required": ["userId", "symbol", "amount", "averagePrice"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profile data"
+    },
+    "/users/{userId}/trades/{tradeId}": {
+      "schema": "Trade",
+      "description": "User trade history"
+    },
+    "/users/{userId}/holdings/{symbol}": {
+      "schema": "Holding",
+      "description": "User asset holdings"
+    }
+  }
+}
